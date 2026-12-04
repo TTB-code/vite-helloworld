@@ -4,21 +4,24 @@
   padding: 0;
 }
 
-body {
+html,
+body,
+#root {
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
   background-color: #0d1117;
   color: #c9d1d9;
   font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, Arial, sans-serif;
-  min-height: 100vh;
-  display: flex;
-  align-items: center;
-  justify-content: center;
 }
 
 .github-page {
   width: 100%;
-  padding: 24px;
+  height: 100%;
   display: flex;
+  align-items: center;
   justify-content: center;
+  padding: 16px;
 }
 
 .contrib-card {
@@ -26,9 +29,8 @@ body {
   border: 1px solid #30363d;
   border-radius: 6px;
   padding: 20px 24px;
-  box-shadow: 0 8px 24px rgba(1, 4, 9, 0.7);
-  max-width: 100%;
-  overflow-x: auto;
+  box-shadow: 0 12px 32px rgba(1, 4, 9, 0.75);
+  overflow: visible;
 }
 
 .contrib-header {
@@ -55,6 +57,7 @@ body {
 }
 
 .pixel-board {
+  position: relative;
   display: flex;
   flex-direction: column;
   gap: 4px;
@@ -62,7 +65,7 @@ body {
   background-color: #161b22;
   border: 1px solid #21262d;
   border-radius: 6px;
-  width: max-content;
+  cursor: crosshair;
 }
 
 .pixel-row {
@@ -71,19 +74,30 @@ body {
 }
 
 .pixel-cell {
-  width: 14px;
-  height: 14px;
+  width: 13px;
+  height: 13px;
   border-radius: 3px;
   background-color: #161b22;
   outline: 1px solid rgba(255, 255, 255, 0.04);
   transition:
-    transform 0.18s cubic-bezier(0.22, 1, 0.36, 1),
-    background-color 0.25s ease,
-    box-shadow 0.25s ease;
-  cursor: pointer;
+    transform 0.48s cubic-bezier(0.34, 1.32, 0.64, 1),
+    background-color 0.35s ease,
+    box-shadow 0.3s ease;
 }
 
-/* Bảng màu GitHub Contribution */
+.pixel-cell.is-letter {
+  position: relative;
+}
+
+.pixel-cell.is-letter.is-broken {
+  z-index: 6;
+  transition:
+    transform 0.25s cubic-bezier(0.22, 1, 0.36, 1),
+    background-color 0.35s ease,
+    box-shadow 0.25s ease;
+}
+
+/* Bảng màu nền GitHub */
 .level-0 {
   background-color: #21262d;
 }
@@ -104,39 +118,6 @@ body {
   background-color: #39d353;
 }
 
-/* Hiệu ứng chữ nổi bật nhẹ */
-.is-letter {
-  box-shadow: 0 0 6px rgba(57, 211, 83, 0.25);
-}
-
-/* Hiệu ứng lan tỏa khi di chuột vào */
-.hover-core {
-  background-color: #7ee787 !important;
-  transform: scale(1.38) translateY(-2px);
-  box-shadow: 0 0 14px #39d353, 0 0 4px #ffffff;
-  z-index: 3;
-}
-
-.hover-near {
-  background-color: #39d353 !important;
-  transform: scale(1.18);
-  box-shadow: 0 0 8px rgba(57, 211, 83, 0.6);
-  z-index: 2;
-}
-
-.hover-outer {
-  background-color: #26a641;
-  transform: scale(1.06);
-  z-index: 1;
-}
-
-/* Chữ nảy mạnh hơn khi di chuột trúng */
-.is-letter.hover-core,
-.is-letter.hover-near {
-  background-color: #aff5b4 !important;
-  box-shadow: 0 0 16px #56d364;
-}
-
 .contrib-footer {
   display: flex;
   justify-content: space-between;
@@ -144,6 +125,7 @@ body {
   margin-top: 12px;
   font-size: 12px;
   color: #8b949e;
+  gap: 16px;
 }
 
 .legend {
@@ -155,5 +137,5 @@ body {
 .legend .pixel-cell {
   width: 11px;
   height: 11px;
-  cursor: default;
+  transition: none;
 }

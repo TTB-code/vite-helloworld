@@ -1,7 +1,6 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useMemo } from 'react';
 import './App.css';
 
-// Ma trận 7 hàng cho từng chữ cái (1 = pixel chữ, 0 = pixel nền)
 const LETTERS = {
   H: [
     [1, 0, 0, 1],
@@ -79,16 +78,29 @@ const LETTERS = {
 
 const TEXT = 'HELLO WORLD';
 
+// Bảng màu gradient trải dài theo chiều ngang chữ (từ xanh ngọc -> vàng -> cam -> tím hồng)
+const GRADIENT_PALETTE = [
+  '#2dd4bf',
+  '#39d353',
+  '#a3e635',
+  '#facc15',
+  '#fb923c',
+  '#f472b6',
+  '#c084fc',
+  '#60a5fa',
+];
+
+const SHATTER_RADIUS = 3.2; // Bán kính vùng vỡ xung quanh chuột (tính theo đơn vị ô pixel)
+
 function buildGrid() {
   const rows = 7;
-  // Thêm 2 cột lề trái & phải cho cân đối giống khung GitHub
   const grid = Array.from({ length: rows }, () => [0, 0]);
 
   for (let i = 0; i < TEXT.length; i++) {
     const charMatrix = LETTERS[TEXT[i]];
     for (let r = 0; r < rows; r++) {
       grid[r].push(...charMatrix[r]);
-      if (i < TEXT.length - 1) grid[r].push(0); // Khoảng cách 1 cột giữa các chữ
+      if (i < TEXT.length - 1) grid[r].push(0);
     }
   }
 
@@ -99,12 +111,33 @@ function buildGrid() {
 }
 
 const MATRIX = buildGrid();
+const TOTAL_COLS = MATRIX[0].length;
+
+// Tạo hướng văng riêng cho từng ô chữ
+function buildShardVectors() {
+  return MATRIX.map((row, r) =>
+    row.map((cell, c) => {
+      if (cell !== 1) return { dx: 0, dy: 0, rot: 0 };
+
+      const pseudoAngle = Math.sin(r * 13.7 + c * 7.3) * Math.PI;
+      const baseDist = 24 + ((r * 19 + c * 29) % 28); // 24px - 52px
+      const rot = Math.round(Math.sin(r * 5.1 + c * 11.9) * 160);
+
+      return {
+        pseudoAngle,
+        baseDist,
+        rot,
+      };
+    })
+  );
+}
 
 export default function App() {
-  const [hoveredCell, setHoveredCell] = useState(null);
+  const [hoverCell, setHoverCell] = useState(null);
   const [pulseTick, setPulseTick] = useState(0);
 
-  // Hiệu ứng gợn sóng xanh nhẹ theo thời gian giống commit tự động
+  const shardVectors = useMemo(() => buildShardVectors(), []);
+
   useEffect(() => {
     const timer = setInterval(() => {
       setPulseTick((prev) => prev + 1);
@@ -112,48 +145,85 @@ export default function App() {
     return () => clearInterval(timer);
   }, []);
 
-  const getCellLevel = (r, c, isLetter) => {
-    if (hoveredCell) {
-      const dist = Math.hypot(hoveredCell.r - r, hoveredCell.c - c);
-      if (dist === 0) return 'hover-core';
-      if (dist <= 1.5) return 'hover-near';
-      if (dist <= 2.6) return 'hover-outer';
+  const getLetterColor = (c) => {
+    const ratio = c / Math.max(1, TOTAL_COLS - 1);
+    const shifted = (ratio + pulseTick * 0.04) % 1;
+    const idx = Math.floor(shifted * GRADIENT_PALETTE.length);
+    return GRADIENT_PALETTE[idx];
+  };
+
+  const getShardTransform = (r, c, isLetter) => {
+    if (!isLetter || !hoverCell) {
+      return { tx: 0, ty: 0, rot: 0, isBroken: false };
     }
 
-    if (isLetter) {
-      // Tạo sắc độ xanh lá sáng đan xen như mức độ commit cao trên GitHub
-      const wave = (r + c + pulseTick) % 4;
-      return wave === 0 ? 'level-4' : 'level-3';
+    const dr = r - hoverCell.r;
+    const dc = c - hoverCell.c;
+    const dist = Math.hypot(dr, dc);
+
+    if (dist > SHATTER_RADIUS) {
+      return { tx: 0, ty: 0, rot: 0, isBroken: false };
     }
 
-    // Các ô nền thỉnh thoảng nhấp nháy level-1 cho sinh động
+    // Ô càng sát chuột càng văng mạnh; ô rìa vùng chạm văng nhẹ hơn
+    const intensity = 1 - dist / (SHATTER_RADIUS + 0.35);
+    const awayAngle = dist > 0.01 ? Math.atan2(dr, dc) : shardVectors[r][c].pseudoAngle;
+    const finalAngle = awayAngle * 0.75 + shardVectors[r][c].pseudoAngle * 0.25;
+    const pushPx = shardVectors[r][c].baseDist * (0.45 + intensity * 0.85);
+
+    return {
+      tx: Math.round(Math.cos(finalAngle) * pushPx),
+      ty: Math.round(Math.sin(finalAngle) * pushPx),
+      rot: Math.round(shardVectors[r][c].rot * intensity),
+      isBroken: true,
+    };
+  };
+
+  const getBgLevel = (r, c) => {
     const bgNoise = (r * 7 + c * 13 + pulseTick) % 19;
     return bgNoise === 0 ? 'level-1' : 'level-0';
   };
 
   return (
-    <div className="github-page">
-      <div className="contrib-card">
+    <main className="github-page">
+      <section className="contrib-card">
         <div className="contrib-header">
           <span className="repo-badge">vite-HelloWolrd / main</span>
-          <span className="contrib-count">1,337 contributions in the last year</span>
         </div>
 
         <div
           className="pixel-board"
-          onMouseLeave={() => setHoveredCell(null)}
+          onMouseLeave={() => setHoverCell(null)}
         >
           {MATRIX.map((row, rIdx) => (
             <div key={rIdx} className="pixel-row">
               {row.map((cell, cIdx) => {
                 const isLetter = cell === 1;
-                const levelClass = getCellLevel(rIdx, cIdx, isLetter);
+                const shard = getShardTransform(rIdx, cIdx, isLetter);
+                const color = isLetter ? getLetterColor(cIdx) : undefined;
+
                 return (
                   <div
                     key={`${rIdx}-${cIdx}`}
-                    className={`pixel-cell ${isLetter ? 'is-letter' : ''} ${levelClass}`}
-                    onMouseEnter={() => setHoveredCell({ r: rIdx, c: cIdx })}
-                    title={isLetter ? `Pixel [${rIdx}, ${cIdx}] - Hello World!` : 'No commits'}
+                    onMouseEnter={() => setHoverCell({ r: rIdx, c: cIdx })}
+                    className={`pixel-cell ${
+                      isLetter
+                        ? `is-letter ${shard.isBroken ? 'is-broken' : ''}`
+                        : getBgLevel(rIdx, cIdx)
+                    }`}
+                    style={
+                      isLetter
+                        ? {
+                            backgroundColor: color,
+                            boxShadow: shard.isBroken
+                              ? `0 0 12px ${color}`
+                              : `0 0 6px ${color}55`,
+                            transform: shard.isBroken
+                              ? `translate(${shard.tx}px, ${shard.ty}px) rotate(${shard.rot}deg) scale(0.9)`
+                              : 'translate(0px, 0px) rotate(0deg) scale(1)',
+                          }
+                        : undefined
+                    }
                   />
                 );
               })}
@@ -172,7 +242,7 @@ export default function App() {
             <span>More</span>
           </div>
         </div>
-      </div>
-    </div>
+      </section>
+    </main>
   );
 }
